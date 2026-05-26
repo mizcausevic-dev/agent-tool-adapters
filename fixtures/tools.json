@@ -1,0 +1,22 @@
+{
+  "tools": [
+    {
+      "name": "search_docs",
+      "description": "Full-text search over the knowledge base.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "query": { "type": "string" },
+          "limit": { "type": "integer" }
+        },
+        "required": ["query"]
+      }
+    },
+    {
+      "name": "ping",
+      "description": "Health check."
+    }
+  ]
+}
