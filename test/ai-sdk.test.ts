@@ -1,5 +1,5 @@
-import { generateText, jsonSchema } from "ai";
-import { MockLanguageModelV4 } from "ai/test";
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { convert } from "../src/convert.js";
@@ -17,8 +17,22 @@ const mcpTools: McpTool[] = [
   }
 ];
 
+// Read the supported range from the installed package. `ai` is imported inside the test,
+// so an unsupported Node version never loads it.
+const { engines } = JSON.parse(
+  readFileSync(new URL("../node_modules/ai/package.json", import.meta.url), "utf8")
+) as { engines: { node: string } };
+const minimum = /^>=(\d+)$/.exec(engines.node)?.[1];
+if (!minimum) throw new Error(`unexpected engines.node in ai: ${engines.node}`);
+const supported = Number(process.versions.node.split(".")[0]) >= Number(minimum);
+const skipped = `skipped: ai needs Node ${engines.node}, this is ${process.versions.node}`;
+if (!supported) console.warn(`AI SDK test ${skipped}`);
+
 describe("vercel output with the real AI SDK", () => {
-  it("shows the model the tool's parameters when wrapped as the README says", async () => {
+  const name = "shows the model the tool's parameters when wrapped as the README says";
+  it.skipIf(!supported)(supported ? name : `${name} (${skipped})`, async () => {
+    const { generateText, jsonSchema } = await import("ai");
+    const { MockLanguageModelV4 } = await import("ai/test");
     const model = new MockLanguageModelV4({
       doGenerate: {
         content: [{ type: "text", text: "ok" }],
