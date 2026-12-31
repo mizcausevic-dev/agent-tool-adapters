@@ -39,13 +39,19 @@ agent-tool-adapt tools.json --target gemini --out gemini-tools.json
 
 ```ts
 // The package is not on npm: import the build from your clone (adjust the path).
-import { convert, type VercelTool } from "./agent-tool-adapters/dist/index.js";
+import { convert, type OpenAITool, type VercelTool } from "./agent-tool-adapters/dist/index.js";
 
-const openaiTools = convert(mcpTools, "openai");     // [{ type:"function", function:{...} }]
+const openaiTools = convert(mcpTools, "openai") as OpenAITool[]; // [{ type:"function", function:{...} }]
 const vercelTools = convert(mcpTools, "vercel") as Record<string, VercelTool>; // { [name]: { description, inputSchema } }
 ```
 
-`convert` throws if two tools share a name.
+`convert` throws instead of returning tools a provider would reject:
+
+- Two tools share a name.
+- A name breaks the target's documented rule. OpenAI: letters, digits, `_` and `-`, at most 64 characters. Anthropic: the same characters, at most 128. Gemini: also `:` and `.`, at most 128. For `vercel` names are not checked, because the rule depends on the model provider you use. Names are never rewritten: the name the model calls has to match the MCP tool.
+- An `inputSchema` does not have `type: "object"` at its root, which MCP requires.
+
+`convertList` and the CLI also reject a `tools/list` result with `nextCursor` set, because tools are missing from it. Fetch the remaining pages and pass the merged list. The single-tool functions (`toOpenAI` and the others) do not run these checks.
 
 ### Vercel AI SDK
 
@@ -73,6 +79,14 @@ await generateText({ model, tools, prompt });
 | `anthropic` | array of `{ name, description, input_schema }` |
 | `gemini` | `[{ functionDeclarations: [{ name, description, parametersJsonSchema }] }]` |
 | `vercel` | record keyed by tool name → `{ description, inputSchema }` |
+
+`openai` is the Chat Completions shape. The OpenAI Responses API takes a flat tool instead: `{ type: "function", name, description, parameters }`. To use the output there, lift the inner object:
+
+```ts
+const responsesTools = openaiTools.map((t) => ({ type: "function", ...t.function }));
+```
+
+The Responses API also tries to apply strict mode when `strict` is not set. Chat Completions does not.
 
 Missing descriptions default to `MCP tool <name>`; missing input schemas default to an empty object schema. Schemas are passed through unchanged for every target. For Gemini they go in `parametersJsonSchema`, the JSON Schema field of `FunctionDeclaration` in the Gemini API (`v1` and `v1beta`). Gemini may not support every JSON Schema keyword, and this repository does not call the live API to check.
 
