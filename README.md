@@ -6,7 +6,7 @@ Opens the agent-runtime adapter lane of the [Kinetic Gain](https://suite.kinetic
 
 ## Why
 
-MCP standardizes how a server advertises its tools, but every agent framework wants that in its own shape: OpenAI nests it under `{ type: "function", function: {...} }`, Anthropic uses `input_schema`, Gemini wants an OpenAPI-subset under `functionDeclarations` (and rejects `$schema` / `additionalProperties`), and the Vercel AI SDK keys tools by name. Teams end up hand-translating the same tool list per provider. This does it once, deterministically, with the per-runtime quirks handled.
+MCP standardizes how a server advertises its tools, but every agent framework wants that in its own shape: OpenAI nests it under `{ type: "function", function: {...} }`, Anthropic uses `input_schema`, Gemini groups them under `functionDeclarations` and takes JSON Schema in `parametersJsonSchema`, and the Vercel AI SDK keys tools by name and uses `inputSchema`. Teams end up hand-translating the same tool list per provider. This does it once, deterministically, with the per-runtime quirks handled.
 
 It is a pure transform — no network, no LLM calls, no execution of the tools.
 
@@ -38,11 +38,32 @@ agent-tool-adapt tools.json --target gemini --out gemini-tools.json
 ## Library
 
 ```ts
-import { convert } from "agent-tool-adapters";
+// The package is not on npm: import the build from your clone (adjust the path).
+import { convert, type VercelTool } from "./agent-tool-adapters/dist/index.js";
 
 const openaiTools = convert(mcpTools, "openai");     // [{ type:"function", function:{...} }]
-const vercelTools = convert(mcpTools, "vercel");     // { [name]: { description, parameters } }
+const vercelTools = convert(mcpTools, "vercel") as Record<string, VercelTool>; // { [name]: { description, inputSchema } }
 ```
+
+`convert` throws if two tools share a name.
+
+### Vercel AI SDK
+
+The output is plain JSON, so wrap each `inputSchema` with the SDK's `jsonSchema()` helper before use (tested with `ai` 7):
+
+```ts
+import { generateText, jsonSchema } from "ai";
+
+const tools = Object.fromEntries(
+  Object.entries(vercelTools).map(([name, t]) => [
+    name,
+    { ...t, inputSchema: jsonSchema(t.inputSchema) }
+  ])
+);
+await generateText({ model, tools, prompt });
+```
+
+`jsonSchema()` does not validate model output on its own. Pass it a `validate` function before you execute tool calls.
 
 ## Output shapes
 
@@ -50,10 +71,10 @@ const vercelTools = convert(mcpTools, "vercel");     // { [name]: { description,
 |---|---|
 | `openai` | array of `{ type: "function", function: { name, description, parameters } }` |
 | `anthropic` | array of `{ name, description, input_schema }` |
-| `gemini` | `[{ functionDeclarations: [{ name, description, parameters }] }]` (schema cleaned to the OpenAPI subset) |
-| `vercel` | record keyed by tool name → `{ description, parameters }` |
+| `gemini` | `[{ functionDeclarations: [{ name, description, parametersJsonSchema }] }]` |
+| `vercel` | record keyed by tool name → `{ description, inputSchema }` |
 
-Missing descriptions default to `MCP tool <name>`; missing input schemas default to an empty object schema. For Gemini, JSON-Schema-only keys (`$schema`, `additionalProperties`, `$defs`, …) are stripped recursively so the declaration is accepted.
+Missing descriptions default to `MCP tool <name>`; missing input schemas default to an empty object schema. Schemas are passed through unchanged for every target. For Gemini they go in `parametersJsonSchema`, the JSON Schema field of `FunctionDeclaration` in the Gemini API (`v1` and `v1beta`). Gemini may not support every JSON Schema keyword, and this repository does not call the live API to check.
 
 ## License
 

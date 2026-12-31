@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking:** `vercel` output uses `inputSchema`, not `parameters`. AI SDK 5 and later ignore `parameters`, so the model saw no arguments. Wrap it with `jsonSchema()` as the README shows.
+- **Breaking:** `gemini` output uses `parametersJsonSchema` and passes the schema through unchanged. The old cleaning removed real properties named `definitions`, `$id` or `additionalProperties`, and left `$ref` pointing at removed `$defs`.
+- `convert` throws on duplicate tool names, and a tool named `__proto__` is kept.
+- CLI: an unwritable `--out` path exits 2 with a message, `--out` without a value is an error, and the command runs when started through a symlink.
+
 ## v0.1.0 — 2026-05-25
 
 - Initial release: convert MCP tool definitions (`tools/list`) into agent-runtime tool schemas.

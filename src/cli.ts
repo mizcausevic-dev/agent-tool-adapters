@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 import { convertList, type ToolsListResult } from "./convert.js";
@@ -23,8 +23,11 @@ function parseArgs(argv: string[]): Args {
         throw new Error(`--target must be one of: ${TARGETS.join(", ")}`);
       }
       args.target = v;
-    } else if (a === "--out") args.out = argv[++i];
-    else if (!a.startsWith("-")) args.source = a;
+    } else if (a === "--out") {
+      const v = argv[++i];
+      if (!v || v.startsWith("-")) throw new Error("--out needs a file path");
+      args.out = v;
+    } else if (!a.startsWith("-")) args.source = a;
     else throw new Error(`Unknown option: ${a}`);
   }
   return args;
@@ -67,7 +70,12 @@ export function run(argv: string[]): number {
   }
   const json = JSON.stringify(out, null, 2);
   if (args.out) {
-    writeFileSync(args.out, `${json}\n`, "utf8");
+    try {
+      writeFileSync(args.out, `${json}\n`, "utf8");
+    } catch (e) {
+      process.stderr.write(`error: ${(e as Error).message}\n`);
+      return 2;
+    }
     process.stdout.write(`wrote ${args.target} tool schema to ${args.out}\n`);
   } else {
     process.stdout.write(`${json}\n`);
@@ -75,10 +83,16 @@ export function run(argv: string[]): number {
   return 0;
 }
 
-const invokedDirectly =
-  process.argv[1] !== undefined &&
-  import.meta.url === pathToFileURL(process.argv[1]).href;
+// npm installs a bin as a symlink on Linux and macOS, so resolve argv[1] before comparing.
+function isMain(entry: string | undefined): boolean {
+  if (entry === undefined) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(entry)).href;
+  } catch {
+    return false;
+  }
+}
 
-if (invokedDirectly) {
+if (isMain(process.argv[1])) {
   process.exit(run(process.argv.slice(2)));
 }

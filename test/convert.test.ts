@@ -7,7 +7,7 @@ import { describe, it, expect } from "vitest";
 import { convert, convertList } from "../src/convert.js";
 import { toOpenAI, toAnthropic, toGemini, toVercel } from "../src/adapters.js";
 import * as api from "../src/index.js";
-import type { McpTool } from "../src/types.js";
+import { TARGETS, type McpTool } from "../src/types.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixtureTools = (): McpTool[] =>
@@ -39,17 +39,27 @@ describe("per-runtime adapters", () => {
     expect(t.input_schema.type).toBe("object");
   });
 
-  it("gemini strips JSON-Schema-only keys recursively", () => {
-    const t = toGemini(search);
-    expect(t.parameters.$schema).toBeUndefined();
-    expect(t.parameters.additionalProperties).toBeUndefined();
-    expect(t.parameters.properties).toBeDefined();
+  it("gemini passes JSON Schema through parametersJsonSchema without loss", () => {
+    const inputSchema = {
+      type: "object",
+      properties: {
+        definitions: { type: "string" },
+        $id: { type: "string" },
+        additionalProperties: { type: "boolean" },
+        address: { $ref: "#/$defs/Address" }
+      },
+      required: ["definitions", "$id", "additionalProperties"],
+      $defs: { Address: { type: "object", properties: { city: { type: "string" } } } }
+    };
+    const t = toGemini({ name: "t", inputSchema });
+    expect(t).toEqual({ name: "t", description: "MCP tool t", parametersJsonSchema: inputSchema });
   });
 
-  it("vercel exposes description + parameters", () => {
+  it("vercel exposes description + inputSchema", () => {
     const t = toVercel(search);
     expect(t.description).toBe("search");
-    expect(t.parameters.type).toBe("object");
+    expect(t.inputSchema.type).toBe("object");
+    expect(t).not.toHaveProperty("parameters");
   });
 
   it("defaults description and schema when absent", () => {
@@ -80,6 +90,16 @@ describe("convert", () => {
 
   it("throws on a tool with no name", () => {
     expect(() => convert([{ name: "" }], "openai")).toThrow(/missing a name/);
+  });
+
+  it.each(TARGETS)("throws on duplicate names for %s", (target) => {
+    expect(() => convert([{ name: "a" }, { name: "a" }], target)).toThrow(/duplicate tool name: a/);
+  });
+
+  it("vercel keeps a tool named __proto__", () => {
+    const out = convert([{ name: "__proto__" }, { name: "b" }], "vercel") as object;
+    expect(Object.keys(out)).toEqual(["__proto__", "b"]);
+    expect(JSON.stringify(out)).toContain('"__proto__"');
   });
 
   it("throws on non-array input", () => {
