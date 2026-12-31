@@ -2,7 +2,7 @@
 
 Convert **MCP tool definitions** into the tool/function schemas that agent runtimes expect — **OpenAI, Anthropic, Google Gemini, Vercel AI SDK**. Point it at any MCP server's `tools/list` and get back tools ready to drop into the runtime of your choice.
 
-Opens the agent-runtime adapter lane of the [Kinetic Gain](https://suite.kineticgain.com) portfolio. Takes the same `tools/list` shape as [`mcp-tool-card-generator`](https://github.com/mizcausevic-dev/mcp-tool-card-generator) and [`agent-trace-normalizer`](https://github.com/mizcausevic-dev/agent-trace-normalizer), so one MCP integration feeds governance, observability, **and** runtime wiring.
+Opens the agent-runtime adapter lane of the [Kinetic Gain](https://suite.kineticgain.com) portfolio. Takes the same `tools/list` shape that the MCP server [`mcp-kinetic-gain`](https://github.com/mizcausevic-dev/mcp-kinetic-gain) returns.
 
 ## Why
 
