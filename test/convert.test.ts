@@ -102,6 +102,30 @@ describe("convert", () => {
     expect(JSON.stringify(out)).toContain('"__proto__"');
   });
 
+  it.each([
+    ["openai", "a.b", false],
+    ["openai", "a".repeat(64), true],
+    ["openai", "a".repeat(65), false],
+    ["anthropic", "a.b", false],
+    ["anthropic", "a".repeat(128), true],
+    ["anthropic", "a".repeat(129), false],
+    ["gemini", "a.b:c-d_e", true],
+    ["gemini", "a/b", false],
+    ["gemini", "a".repeat(129), false],
+    ["vercel", "github.search_repos/v2", true]
+  ] as const)("checks the name limit for %s: %s", (target, name, ok) => {
+    const run = () => convert([{ name }], target);
+    if (ok) expect(run).not.toThrow();
+    else expect(run).toThrow(`tool name "${name}" is not valid for ${target}`);
+  });
+
+  it.each(TARGETS)("throws on a schema whose root is not an object for %s", (target) => {
+    for (const inputSchema of [{}, [], { type: "array" }, { properties: {} }, "object"]) {
+      const tools = [{ name: "t", inputSchema }] as unknown as McpTool[];
+      expect(() => convert(tools, target)).toThrow(/tool "t": inputSchema must have type "object"/);
+    }
+  });
+
   it("throws on non-array input", () => {
     expect(() => convert(null as unknown as McpTool[], "openai")).toThrow(/array/);
   });
@@ -114,6 +138,10 @@ describe("convertList + API", () => {
   });
   it("throws when tools array is missing", () => {
     expect(() => convertList({} as { tools: McpTool[] }, "openai")).toThrow(/tools/);
+  });
+  it("throws on a partial list", () => {
+    const page = { tools: fixtureTools(), nextCursor: "page-2" };
+    expect(() => convertList(page, "openai")).toThrow(/nextCursor/);
   });
   it("re-exports the surface and TARGETS", () => {
     expect(typeof api.convert).toBe("function");
