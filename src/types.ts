@@ -38,11 +38,14 @@ export interface AnthropicTool {
 export interface GeminiFunctionDeclaration {
   name: string;
   description: string;
-  parameters: JsonSchema;
+  parametersJsonSchema: JsonSchema;
 }
 
-/** Vercel AI SDK tool entry (keyed by tool name in a record). */
+/**
+ * Vercel AI SDK tool entry (keyed by tool name in a record). `inputSchema` is plain
+ * JSON Schema; wrap it with the SDK's `jsonSchema()` before passing it to a model call.
+ */
 export interface VercelTool {
   description: string;
-  parameters: JsonSchema;
+  inputSchema: JsonSchema;
 }

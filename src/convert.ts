@@ -24,6 +24,11 @@ export function convert(
     throw new Error("expected an array of MCP tools");
   }
   tools.forEach(assertTool);
+  const names = new Set<string>();
+  for (const { name } of tools) {
+    if (names.has(name)) throw new Error(`duplicate tool name: ${name}`);
+    names.add(name);
+  }
 
   switch (target) {
     case "openai":
@@ -34,7 +39,8 @@ export function convert(
       // Gemini expects functionDeclarations grouped under a tools entry.
       return [{ functionDeclarations: tools.map(toGemini) }];
     case "vercel": {
-      const record: Record<string, VercelTool> = {};
+      // No prototype, so a tool named `__proto__` is kept as an ordinary key.
+      const record = Object.create(null) as Record<string, VercelTool>;
       for (const t of tools) record[t.name] = toVercel(t);
       return record;
     }
