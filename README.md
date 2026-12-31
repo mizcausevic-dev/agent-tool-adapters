@@ -12,10 +12,17 @@ It is a pure transform — no network, no LLM calls, no execution of the tools.
 
 ## Install
 
+The package is not on npm. Clone the repository and build it:
+
 ```bash
-npm install -g agent-tool-adapters   # CLI
-npm install agent-tool-adapters      # library
+git clone https://github.com/mizcausevic-dev/agent-tool-adapters.git
+cd agent-tool-adapters
+npm ci
+npm run build
+node dist/cli.js fixtures/tools.json --target gemini
 ```
+
+In the commands below, `agent-tool-adapt` stands for `node dist/cli.js`.
 
 Requires Node ≥ 20.
 
